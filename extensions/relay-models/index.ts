@@ -45,7 +45,7 @@ import { mergeOfficialCatalog, OfficialCatalog, type OfficialCatalogStatus } fro
 import { SPOOF_HEADER_PROFILES } from "./header-profiles.ts";
 import { deleteJsonRecordKey } from "./state.ts";
 import { formatHistoricalUsage, scanHistoricalUsage } from "./usage.ts";
-import { isJevModelId, loadClassifierApis, materializeRelayClassifiers, publishRelayModels } from "./classifiers.ts";
+import { isRelayClassifierModelId, loadClassifierApis, materializeRelayClassifiers, publishRelayModels } from "./classifiers.ts";
 
 interface ConfigFile {
 	version: 1;
@@ -205,7 +205,7 @@ function makeProvider(config: RelayConfig): Provider<Api> {
 			officialCatalog = mergeOfficialCatalog(officialCatalog, remoteCatalog.getModels());
 			const ids = await fetchModelIds(config, key, signal);
 			const classifierModels = classifierApis ? materializeRelayClassifiers(config, ids) : [];
-			const materialized: RelayModelResponse = materializeRelayModels(config, ids.filter((id) => !isJevModelId(id)), officialCatalog);
+			const materialized: RelayModelResponse = materializeRelayModels(config, ids.filter((id) => !isRelayClassifierModelId(id)), officialCatalog);
 			const result: RelayModelResponse = {
 				...materialized,
 				models: materialized.models.map((model) => {
@@ -221,7 +221,7 @@ function makeProvider(config: RelayConfig): Provider<Api> {
 			);
 			syncStatuses.set(config.id, {
 				classifierModels: classifierModels.map(({ id, api }) => ({ id, api })),
-				...(!classifierApis && ids.some(isJevModelId) ? { classifierWarning: "Jev classifiers require Pi 1.5.1 or newer." } : {}),
+				...(!classifierApis && ids.some(isRelayClassifierModelId) ? { classifierWarning: "Decision model classifiers require Pi 1.5.1 or newer." } : {}),
 				models: result.models.map((model) => {
 					if (!isRelayProtocol(model.api)) throw new Error(`Unsupported relay model protocol: ${model.api}`);
 					const metadataSource = metadataSources.get(model.id);

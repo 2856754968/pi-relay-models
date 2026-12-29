@@ -14,14 +14,14 @@ export interface RelayClassifierModel {
 	cost: { input: number; output: number; cacheRead: number; cacheWrite: number };
 }
 
-export function isJevModelId(id: string): boolean {
-	return /^(?:typesafe\/)?jev-(?:latest|\d+\.\d+(?:\.\d+)?(?:-free)?)$/u.test(id);
+export function isRelayClassifierModelId(id: string): boolean {
+	return id === "laya-rl-agent" || /^(?:typesafe\/)?jev-(?:latest|\d+\.\d+(?:\.\d+)?(?:-free)?)$/u.test(id);
 }
 
 export function materializeRelayClassifiers(config: RelayConfig, ids: readonly string[]): RelayClassifierModel[] {
 	const excluded = new Set(config.excludedModels ?? []);
 	return [...new Set(ids.map((id) => id.trim()))]
-		.filter((id) => isJevModelId(id) && !excluded.has(id))
+		.filter((id) => isRelayClassifierModelId(id) && !excluded.has(id))
 		.map((id) => ({
 			type: "classifier",
 			id,

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import test from "node:test";
 import { mergeOfficialCatalog, OfficialCatalog, OFFICIAL_CATALOG_URL, parseOfficialCatalog } from "./catalog.ts";
 import { materializeRelayModels } from "./core.ts";
@@ -122,6 +122,24 @@ test("failed and malformed updates preserve last known models and cached body", 
 	}
 });
 
+test("a cache replacement failure keeps fresh models and removes the temporary file", async (t) => {
+	const path = await cachePath(t);
+	await mkdir(path);
+	const catalog = new OfficialCatalog(path, async () => Response.json(fixture()));
+
+	await catalog.refresh();
+	assert.equal(catalog.getModels()[0]!.contextWindow, 1_000_000);
+	assert.match(catalog.getStatus().warning!, /Could not save pi\.dev catalog cache; using current pi\.dev models/);
+	assert.deepEqual(await readdir(dirname(path)), [basename(path)]);
+
+	await rm(path, { recursive: true });
+	await catalog.refresh({ force: true });
+	assert.equal(catalog.getStatus().warning, undefined);
+	const restored = new OfficialCatalog(path);
+	await restored.restore();
+	assert.equal(restored.getModels()[0]!.contextWindow, 1_000_000);
+});
+
 test("cold failures fall back locally; explicit sync retries and concurrent refreshes share a fetch", async (t) => {
 	const path = await cachePath(t);
 	await writeFile(path, "corrupted cache");
@@ -140,6 +158,14 @@ test("cold failures fall back locally; explicit sync retries and concurrent refr
 	await Promise.all([catalog.refresh({ force: true }), catalog.refresh({ force: true })]);
 	assert.equal(calls, 2);
 	assert.equal(catalog.getStatus().warning, undefined);
+});
+
+test("network failure warnings include the underlying error code", async (t) => {
+	const catalog = new OfficialCatalog(await cachePath(t), async () => {
+		throw Object.assign(new TypeError("fetch failed"), { cause: { code: "UND_ERR_CONNECT_TIMEOUT" } });
+	});
+	await catalog.refresh({ force: true });
+	assert.match(catalog.getStatus().warning!, /fetch failed \(UND_ERR_CONNECT_TIMEOUT\)/);
 });
 
 test("user cancellation is propagated without being treated as a failed catalog update", async (t) => {

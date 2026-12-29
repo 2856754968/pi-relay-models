@@ -140,11 +140,13 @@ Results group by provider and requested model ID (not `responseModel`), showing 
 
 Fork/clone copies are deduplicated without using `parentId` in their identity; all branches and history before compaction count. Tool/summary usage missing provider or model information appears in a separate unattributed bucket and is never assigned to the filtered provider. Deleted or missing usage cannot be recovered; estimates may differ from relay billing, and old migrated/copied identities cannot always be proven perfectly.
 
-## Jev decision models
+## Jev / Laya decision models
 
-On Pi 1.5.1 or newer, relay-returned Jev IDs such as `jev-1.14.0` and `jev-latest` are registered as `classifier` models under the same provider. They use Pi's built-in `typesafe-system-one` implementation at `<Base URL>/systemone` and reuse that provider's `/login` credentials. Jev no longer appears in the chat model picker. Status lists `classifierModels` separately, and exclusions still apply. Older Pi versions retain chat support and report an upgrade warning rather than treating Jev as chat.
+On Pi 1.5.1 or newer, relay-returned Jev IDs such as `jev-1.14.0` and `jev-latest`, as well as `laya-rl-agent`, are registered as `classifier` models under the same provider. They use Pi's built-in `typesafe-system-one` implementation at `<Base URL>/systemone` and reuse that provider's `/login` credentials. These decision models no longer appear in the chat model picker. Status lists `classifierModels` separately, and exclusions still apply. Older Pi versions retain chat support and report an upgrade warning rather than treating these decision models as chat.
 
-The relay must implement System One; listing Jev in `/models` alone is insufficient. Models are registered for text classification with Pi's 64K Jev baseline context window. Unknown pricing is recorded as zero, which does not mean the service is free. Classifier pricing and image capabilities are not inferred from the chat catalog.
+Laya is a decision model similar to Jev. Its [official HTTP documentation](https://nandhakishorm.github.io/laya/http-api/) describes compatibility with Jev's `/v1/systemone` protocol. The call example below also works for Laya by changing the model ID to `laya-rl-agent`.
+
+The relay must implement System One; listing these models in `/models` alone is insufficient. Models are registered for text classification with Pi's 64K Jev baseline context window (also used as Laya's default, not a verified relay limit). Unknown pricing is recorded as zero, which does not mean the service is free. Classifier pricing and image capabilities are not inferred from the chat catalog.
 
 After updating the local extension, run `/reload`, then `/relay-sync relay-semi`. With codemode enabled, discover and call the classifier:
 

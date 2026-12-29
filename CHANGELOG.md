@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## Unreleased
 
+- Recognize `laya-rl-agent` as a System One decision classifier alongside Jev, keeping it out of chat selection and reusing provider credentials and exclusions.
+
 - Discover relay-returned Jev models as native Pi classifiers under the existing provider and credentials, supporting codemode choice probabilities, boolean probabilities, and scores with confidence through System One.
 - Keep Jev out of chat selection, report classifiers separately, respect exclusions, and retain chat support with an upgrade warning on SDKs without classifier support.
 

@@ -1,9 +1,19 @@
 import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
 import type { Api, Model } from "@earendil-works/pi-ai";
 
 export const OFFICIAL_CATALOG_URL = "https://pi.dev/api/models";
 const REFRESH_INTERVAL_MS = 4 * 60 * 60 * 1000;
+const CACHE_RENAME_RETRY_DELAYS_MS = [50, 100, 200, 400];
+const CACHE_RENAME_RETRY_ERRORS = new Set(["EPERM", "EACCES", "EBUSY"]);
+
+function describeCatalogError(error: unknown): string {
+	if (!(error instanceof Error)) return String(error);
+	const cause = error.cause;
+	if (isRecord(cause) && typeof cause.code === "string") return `${error.message} (${cause.code})`;
+	return error.message;
+}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
 	return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -186,20 +196,43 @@ export class OfficialCatalog {
 			};
 			signal?.throwIfAborted();
 			this.warning = undefined;
-			await mkdir(dirname(this.cachePath), { recursive: true });
-			const temporary = `${this.cachePath}.${process.pid}.${crypto.randomUUID()}.tmp`;
 			try {
-				await writeFile(temporary, JSON.stringify(this.cache), "utf8");
-				await rename(temporary, this.cachePath);
-			} finally {
-				await rm(temporary, { force: true });
+				await this.saveCache(this.cache, signal);
+			} catch (error) {
+				signal?.throwIfAborted();
+				this.warning = `Could not save pi.dev catalog cache; using current pi.dev models in this session: ${error instanceof Error ? error.message : String(error)}`;
 			}
 		} catch (error) {
 			if (signal?.aborted) {
 				this.lastAttempt = -Infinity;
 				signal.throwIfAborted();
 			}
-			this.warning = `pi.dev catalog refresh failed; using ${this.models.length ? "cached pi.dev" : "local pi"} models: ${error instanceof Error ? error.message : String(error)}`;
+			this.warning = `pi.dev catalog refresh failed; using ${this.models.length ? "cached pi.dev" : "local pi"} models: ${describeCatalogError(error)}`;
+		}
+	}
+
+	private async saveCache(cache: CatalogCache, signal?: AbortSignal): Promise<void> {
+		await mkdir(dirname(this.cachePath), { recursive: true });
+		const temporary = `${this.cachePath}.${process.pid}.${crypto.randomUUID()}.tmp`;
+		try {
+			await writeFile(temporary, JSON.stringify(cache), { encoding: "utf8", mode: 0o600 });
+			// Windows readers can briefly block replacement of the existing cache file.
+			for (let attempt = 0; ; attempt++) {
+				signal?.throwIfAborted();
+				try {
+					await rename(temporary, this.cachePath);
+					return;
+				} catch (error) {
+					const wait = CACHE_RENAME_RETRY_DELAYS_MS[attempt];
+					const code = (error as NodeJS.ErrnoException).code;
+					if (process.platform !== "win32" || wait === undefined || !code || !CACHE_RENAME_RETRY_ERRORS.has(code)) throw error;
+					await delay(wait, undefined, { signal });
+				}
+			}
+		} catch (error) {
+			// Keep the original write or rename error if cleanup also fails.
+			await rm(temporary, { force: true }).catch(() => {});
+			throw error;
 		}
 	}
 }

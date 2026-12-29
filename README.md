@@ -140,11 +140,13 @@ pi -e npm:pi-relay-models
 
 识别 fork/clone 副本时忽略 `parentId` 并去重；所有分支和压缩前的历史均计入。缺少供应商或模型信息的工具/摘要用量单列为未归属，不会归入筛选的供应商。已删除或缺失的用量无法恢复；预估费用不保证等于中转站账单，旧迁移/复制记录的身份也不总能完全确认。
 
-## Jev 决策模型
+## Jev / Laya 决策模型
 
-Pi 1.5.1 或更高版本中，扩展会将中转实际返回的 `jev-1.14.0`、`jev-latest` 等 Jev ID 注册为同一 Provider 下的 `classifier`，使用 Pi 内置 `typesafe-system-one` 实现，请求 `<Base URL>/systemone`，复用该 Provider 的 `/login` 凭据。Jev 不再出现在聊天模型选择菜单中；`status` 会单列 `classifierModels`，排除规则同样生效。旧版 Pi 保留聊天支持并提示升级，不会把 Jev 当聊天模型。
+Pi 1.5.1 或更高版本中，扩展会将中转实际返回的 `jev-1.14.0`、`jev-latest` 等 Jev ID，以及 `laya-rl-agent` 注册为同一 Provider 下的 `classifier`，使用 Pi 内置 `typesafe-system-one` 实现，请求 `<Base URL>/systemone`，复用该 Provider 的 `/login` 凭据。这些决策模型不再出现在聊天模型选择菜单中；`status` 会单列 `classifierModels`，排除规则同样生效。旧版 Pi 保留聊天支持并提示升级，不会把这些决策模型当聊天模型。
 
-中转必须实现 System One 接口，仅在 `/models` 中列出 Jev 不代表支持该接口。当前按文本分类注册，64K 上下文沿用 Pi 的 Jev 基准；价格未知时记为零，这不代表服务免费。不从聊天模型目录推断分类器价格或图像能力。
+Laya 是与 Jev 相似的决策模型，[官方 HTTP 文档](https://nandhakishorm.github.io/laya/http-api/)说明它兼容 Jev 的 `/v1/systemone` 协议。下方的调用示例也适用于 Laya，只需将模型 ID 换成 `laya-rl-agent`。
+
+中转必须实现 System One 接口，仅在 `/models` 中列出这些模型不代表支持该接口。当前按文本分类注册，64K 上下文沿用 Pi 的 Jev 基准（Laya 也暂用此默认值，不代表已核实中转的实际限制）；价格未知时记为零，这不代表服务免费。不从聊天模型目录推断分类器价格或图像能力。
 
 更新本地扩展后执行 `/reload`，再运行 `/relay-sync relay-semi`。通过 codemode 发现模型并调用：
 
